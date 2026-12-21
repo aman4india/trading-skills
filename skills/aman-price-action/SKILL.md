@@ -67,9 +67,47 @@ If a fetch fails, say so; never fill a price from memory. For an option, analyse
 
 10. **Psychology and discipline:** End with a short check for Aman: Is this trade in the plan or a reaction (FOMO, revenge after a loss)? Is the stop placed before entry? Is size within the limit? Will he accept the loss if hit? If any answer is no, the verdict is No trade.
 
+## Basic price action rules
+Apply these before giving the verdict:
+1. **Long-term first:** look for a strong reversal on the long-term (weekly) chart before anything else, such as a break of structure or a strong reversal candle at a major level.
+2. **Read the pattern correctly on both timeframes:** name the pattern on the long-term (weekly, daily) and short-term (15-minute) charts, such as trend, range, flag, double top or bottom. If the short-term pattern fights the long-term one, prefer No trade.
+3. **Strong candle for a short-term trade:** a short-term entry needs a strong candlestick formation at the level (engulfing, pin bar, or a close in the top or bottom third of a wide candle).
+4. **Volume at the level:** prefer setups where volume is good (1.5x the 20-bar average or more) on the support or resistance.
+
+## 7 signs of weakness
+Check these on the daily chart for every long idea and every open long:
+1. Multiple failed breakouts: 2+ times in the last 20 sessions, price went above the prior 20-day high and closed back below it.
+2. Below the 20 or 50-day moving average.
+3. Multiple red bars in a row: 3 or more red daily candles back to back.
+4. Gap down on strong volume: opened below the prior day's low with volume 1.5x the average or more, in the last 10 sessions.
+5. Red close while the market is green: stock closed down on 2+ of the last 5 days that Nifty closed up.
+6. No profit after two weeks: an open trade still not in profit after 10 trading sessions. Ask Aman for his entry date and price.
+7. Pullback after every new high: the last 3 new 20-day highs were each followed by a pullback within 1 to 2 sessions.
+
+```python
+def weakness(sym):
+    b, n = bars(sym, "6mo", "1d"), bars("^NSEI", "6mo", "1d")
+    if len(b) < 60: return {"error": f"only {len(b)} daily bars for {sym}; try the .NS symbol"}
+    cl = [x["c"] for x in b]; ma = lambda k: sum(cl[-k:]) / k
+    avgv = sum(x["v"] for x in b[-21:-1]) / 20 or 1
+    prior_hi = lambda i: max(x["h"] for x in b[i-20:i])
+    return {
+        "failed breakouts (2+ in 20d)": sum(1 for i in range(len(b)-20, len(b)) if b[i]["h"] > prior_hi(i) and b[i]["c"] < prior_hi(i)) >= 2,
+        "below 20 or 50 MA": cl[-1] < ma(20) or cl[-1] < ma(50),
+        "3+ red bars in a row": all(x["c"] < x["o"] for x in b[-3:]),
+        "gap down on volume (10d)": any(b[i]["o"] < b[i-1]["l"] and b[i]["v"] >= 1.5*avgv for i in range(len(b)-10, len(b))),
+        "red while Nifty green (2+ of 5d)": sum(1 for k in range(1, 6) if b[-k]["c"] < b[-k-1]["c"] and n[-k]["c"] > n[-k-1]["c"]) >= 2,
+    }
+```
+Signs 6 and 7 are judged by reading the chart and the trade, not by the script.
+
+Effect on the verdict: 0 to 1 signs, fine. 2 signs, half size. 3 or more signs, no long; a short only if the 10 points agree.
+
 ## Output
 Keep it short:
 - One line per point (10 lines), each with the actual prices.
+- One line on the 4 basic rules (which pass).
+- Weakness: X/7, naming the signs that hold.
 - Verdict: Long, Short or No trade, with entry, stop, target, quantity or lots, rupees at risk and reward:risk.
 - One line on what would cancel the idea.
 Say it is analysis, not a guarantee.
