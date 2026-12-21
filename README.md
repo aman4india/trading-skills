@@ -7,8 +7,9 @@ They are for analysis and paper trading only. They never place, change or cancel
 
 - **[aman-price-action](skills/aman-price-action/SKILL.md):** a 10-point price action checklist (market structure, support and resistance, candlesticks, trendlines, breakout confirmation, supply and demand, volume, risk management, multi-timeframe, psychology) that ends in a Long, Short or No trade verdict.
 - **[india-market-trade-check](skills/india-market-trade-check/SKILL.md):** scans, checks, sizes and reviews intraday, swing and options trade ideas on NSE and BSE, with fixed risk rules and a trade journal.
+- **[aman-fundamentals](skills/aman-fundamentals/SKILL.md):** a 10-step checklist for strong fundamental stocks on NSE and BSE (margins, debt, valuation, cash flow, growth, holdings, business model, efficiency, ROE and ROCE, screener) that ends in a Strong, Average or Weak verdict.
 
-Both fetch prices from Yahoo Finance with plain Python 3 (no extra packages).
+The price skills fetch prices from Yahoo Finance with plain Python 3 (no extra packages).
 
 ## Add a skill to Claude
 

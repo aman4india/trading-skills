@@ -50,11 +50,25 @@ def candle(b):
     if up(p) and uw(c) >= 2*body(c) and lw(c) <= 0.3*rng(c): f.append("shooting star")
     if not f and body(c) <= 0.1*rng(c): f.append("doji")
     return ", ".join(f) or "none"
+def rsi(b, n=14):
+    cl = [x["c"] for x in b]; g = l = 0.0; out = [None]*len(cl)
+    for i in range(1, len(cl)):
+        d = cl[i]-cl[i-1]; up, dn = max(d, 0), max(-d, 0)
+        if i <= n: g += up/n; l += dn/n
+        else: g = (g*(n-1)+up)/n; l = (l*(n-1)+dn)/n
+        if i >= n: out[i] = 100 if l == 0 else 100-100/(1+g/l)
+    return out
+def divergence(b, r):
+    hi, lo = swings(b)
+    if len(lo) >= 2 and b[lo[-1]]["l"] < b[lo[-2]]["l"] and r[lo[-1]] and r[lo[-2]] and r[lo[-1]] > r[lo[-2]]: return "bullish divergence"
+    if len(hi) >= 2 and b[hi[-1]]["h"] > b[hi[-2]]["h"] and r[hi[-1]] and r[hi[-2]] and r[hi[-1]] < r[hi[-2]]: return "bearish divergence"
+    return "none"
 s = sys.argv[1]
 for name, rng, iv in [("weekly", "2y", "1wk"), ("daily", "1y", "1d"), ("15min", "5d", "15m")]:
     b = bars(s, rng, iv); st, hi, lo = structure(b)
     avgv = sum(x["v"] for x in b[-21:-1]) / 20 or 1
-    print(f"{name}: close {b[-1]['c']:.2f} | {st} | swing highs {[round(b[i]['h'],2) for i in hi[-3:]]} | swing lows {[round(b[i]['l'],2) for i in lo[-3:]]} | last candle {candle(b)} | vol x{b[-1]['v']/avgv:.1f} of 20-bar avg")
+    r = rsi(b); rr = [x for x in r[-30:] if x]
+    print(f"{name}: RSI {r[-1]:.0f} (30-bar range {min(rr):.0f}-{max(rr):.0f}, divergence {divergence(b, r)}) | close {b[-1]['c']:.2f} | {st} | swing highs {[round(b[i]['h'],2) for i in hi[-3:]]} | swing lows {[round(b[i]['l'],2) for i in lo[-3:]]} | last candle {candle(b)} | vol x{b[-1]['v']/avgv:.1f} of 20-bar avg")
 ```
 
 If a fetch fails, say so; never fill a price from memory. If a BSE (.BO) symbol returns too few bars, use the NSE (.NS) symbol. For an option, analyse the underlying, then size the option with the risk rules in point 8.
@@ -80,6 +94,14 @@ If a fetch fails, say so; never fill a price from memory. If a BSE (.BO) symbol 
 9. **Multi-timeframe:** Weekly sets direction, daily finds the setup and levels, 15-minute times the entry. Trade only when daily agrees with weekly. If they disagree, say No trade or smaller size, and why.
 
 10. **Psychology and discipline:** End with a short check for Aman: Is this trade in the plan or a reaction (FOMO, revenge after a loss)? Is the stop placed before entry? Is size within the limit? Will he accept the loss if hit? If any answer is no, the verdict is No trade.
+
+## RSI (14), Aman's 5 uses
+Read RSI on the weekly, daily and 15-minute charts from the script:
+1. **Overbought and oversold zones:** above 70 is overbought, below 30 is oversold. In a strong trend these can last, so they are a warning, not a trade on their own.
+2. **Divergences:** bullish = price makes a lower low while RSI makes a higher low; bearish = price makes a higher high while RSI makes a lower high (checked at the last two swing points). Act on it only with a confirmed candle pattern at a level or zone.
+3. **Bull and bear trend ranges:** in a bull trend RSI tends to stay about 40 to 80, and dips to 40-50 are buy areas. In a bear trend it stays about 20 to 60, and rallies to 50-60 are sell areas. Use the 30-bar RSI range to say which range the stock is in.
+4. **50 as a trend filter:** look for longs only when daily RSI is above 50, and shorts only when it is below 50. If weekly and daily RSI sit on opposite sides of 50, lower the setup grade by one.
+5. **Short-term mean reversion and exhaustion:** RSI above 80 or below 20 after a fast run of 3+ candles on the 15-minute or daily chart warns of a snap-back. Use it to book profit or avoid a fresh entry; a counter-trend trade on it gets half size and targets the 20-bar average only.
 
 ## Basic price action rules
 Apply these before giving the verdict:
@@ -121,6 +143,7 @@ Effect on the verdict: 0 to 1 signs, fine. 2 signs, half size. 3 or more signs, 
 Keep it short:
 - One line per point (10 lines), each with the actual prices.
 - One line on the 4 basic rules (which pass).
+- RSI: weekly, daily and 15-minute value, which trend range, any divergence.
 - Weakness: X/7, naming the signs that hold.
 - Setup grade: A, B or C, and why.
 - Verdict: Long, Short or No trade, with entry, stop, target, quantity or lots, rupees at risk and reward:risk.
