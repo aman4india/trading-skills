@@ -27,15 +27,29 @@ def structure(b):
     hh, hl = b[hi[-1]]["h"] > b[hi[-2]]["h"], b[lo[-1]]["l"] > b[lo[-2]]["l"]
     return ("uptrend HH+HL" if hh and hl else "downtrend LH+LL" if not hh and not hl else "range/transition"), hi, lo
 def candle(b):
-    p, c = b[-2], b[-1]; body = abs(c["c"]-c["o"]); rng = (c["h"]-c["l"]) or 1e-9
-    up, dn = c["h"]-max(c["o"], c["c"]), min(c["o"], c["c"])-c["l"]
-    if c["c"] > c["o"] and p["c"] < p["o"] and c["c"] >= p["o"] and c["o"] <= p["c"]: return "bullish engulfing"
-    if c["c"] < c["o"] and p["c"] > p["o"] and c["c"] <= p["o"] and c["o"] >= p["c"]: return "bearish engulfing"
-    if dn >= 2*body and up <= body: return "hammer / pin bar (bullish)"
-    if up >= 2*body and dn <= body: return "shooting star / pin bar (bearish)"
-    if c["h"] <= p["h"] and c["l"] >= p["l"]: return "inside bar"
-    if body <= 0.1*rng: return "doji"
-    return "none"
+    a, p, c = b[-3], b[-2], b[-1]
+    body = lambda x: abs(x["c"]-x["o"]); rng = lambda x: (x["h"]-x["l"]) or 1e-9
+    up = lambda x: x["c"] > x["o"]; dn = lambda x: x["c"] < x["o"]
+    lw = lambda x: min(x["o"], x["c"])-x["l"]; uw = lambda x: x["h"]-max(x["o"], x["c"])
+    mid = lambda x: (x["o"]+x["c"])/2
+    inside = lambda x, y: max(x["o"], x["c"]) <= max(y["o"], y["c"]) and min(x["o"], x["c"]) >= min(y["o"], y["c"])
+    f = []
+    # Aman's 10 bullish patterns
+    if up(c) and dn(p) and c["c"] >= p["o"] and c["o"] <= p["c"]: f.append("bullish engulfing")
+    if dn(a) and body(p) <= 0.3*body(a) and up(c) and c["c"] > mid(a): f.append("morning star")
+    if lw(c) >= 2*body(c) and uw(c) <= 0.3*rng(c) and body(c) > 0.1*rng(c): f.append("hammer")
+    if dn(p) and up(c) and c["o"] < p["c"] and mid(p) < c["c"] < p["o"]: f.append("piercing line")
+    if up(a) and up(p) and up(c) and a["c"] < p["c"] < c["c"] and all(body(x) >= 0.5*rng(x) for x in (a, p, c)): f.append("three white soldiers")
+    if dn(p) and uw(c) >= 2*body(c) and lw(c) <= 0.3*rng(c) and body(c) > 0.1*rng(c): f.append("inverted hammer")
+    if dn(p) and up(c) and inside(c, p) and body(c) < body(p): f.append("bullish harami")
+    if body(c) <= 0.1*rng(c) and lw(c) >= 0.6*rng(c): f.append("dragonfly doji")
+    if dn(p) and up(c) and abs(c["l"]-p["l"]) <= 0.002*c["l"]: f.append("tweezer bottom")
+    if dn(a) and up(p) and inside(p, a) and up(c) and c["c"] > a["o"]: f.append("three inside up")
+    # bearish, for short ideas
+    if dn(c) and up(p) and c["c"] <= p["o"] and c["o"] >= p["c"]: f.append("bearish engulfing")
+    if up(p) and uw(c) >= 2*body(c) and lw(c) <= 0.3*rng(c): f.append("shooting star")
+    if not f and body(c) <= 0.1*rng(c): f.append("doji")
+    return ", ".join(f) or "none"
 s = sys.argv[1]
 for name, rng, iv in [("weekly", "2y", "1wk"), ("daily", "1y", "1d"), ("15min", "5d", "15m")]:
     b = bars(s, rng, iv); st, hi, lo = structure(b)
@@ -43,7 +57,7 @@ for name, rng, iv in [("weekly", "2y", "1wk"), ("daily", "1y", "1d"), ("15min", 
     print(f"{name}: close {b[-1]['c']:.2f} | {st} | swing highs {[round(b[i]['h'],2) for i in hi[-3:]]} | swing lows {[round(b[i]['l'],2) for i in lo[-3:]]} | last candle {candle(b)} | vol x{b[-1]['v']/avgv:.1f} of 20-bar avg")
 ```
 
-If a fetch fails, say so; never fill a price from memory. For an option, analyse the underlying, then size the option with the risk rules in point 8.
+If a fetch fails, say so; never fill a price from memory. If a BSE (.BO) symbol returns too few bars, use the NSE (.NS) symbol. For an option, analyse the underlying, then size the option with the risk rules in point 8.
 
 ## The 10 points
 
@@ -51,7 +65,7 @@ If a fetch fails, say so; never fill a price from memory. For an option, analyse
 
 2. **Support and resistance:** Mark the nearest 2 levels above and below from swing points, prior day high/low, and round numbers (for indices, every 100 points on Nifty and Sensex). A level touched 3+ times is stronger. Old resistance that breaks becomes support, and the other way round.
 
-3. **Candlestick patterns:** Name the last candle's pattern. A pattern counts only at a level from point 2 or a zone from point 6. In the middle of nowhere, ignore it.
+3. **Candlestick patterns:** Name the last candles' pattern. Aman's 10 bullish patterns: bullish engulfing, morning star, hammer, piercing line, three white soldiers, inverted hammer, bullish harami, dragonfly doji, tweezer bottoms, three inside up. A bullish pattern counts only after a decline, at a support level from point 2 or a demand zone from point 6; in the middle of nowhere, ignore it. Treat it as confirmed only when the next candle closes above the pattern's high, and as stronger with volume above average. Hammer, inverted hammer, harami and dragonfly doji are weaker alone and always need that confirmation.
 
 4. **Trendline:** In an uptrend, join the last two swing lows; in a downtrend, the last two swing highs. Give where the line sits today. A third touch confirms it; a close through it warns of a change.
 
@@ -108,9 +122,17 @@ Keep it short:
 - One line per point (10 lines), each with the actual prices.
 - One line on the 4 basic rules (which pass).
 - Weakness: X/7, naming the signs that hold.
+- Setup grade: A, B or C, and why.
 - Verdict: Long, Short or No trade, with entry, stop, target, quantity or lots, rupees at risk and reward:risk.
 - One line on what would cancel the idea.
 Say it is analysis, not a guarantee.
+
+## Aman's 5 trading principles
+1. **Trade the highest quality setups:** grade every setup. A = weekly and daily agree, at a level or zone, confirmed bullish or bearish pattern, good volume, 0 to 1 weakness signs, reward at least 2x risk. B = one of these missing. C = two or more missing. Suggest only A setups; say B and C are No trade.
+2. **Accept what the market gives you:** exit at the planned stop or target. Never move the stop further away, never chase a missed entry, and treat a no-trade day as a good result.
+3. **Focus on risk management:** check point 8 before talking about profit. If size or loss limits fail, the answer is No trade.
+4. **Be a process-driven trader:** run the same checklist in the same order every time, and judge a trade by whether the rules were followed, not by its profit or loss.
+5. **Never stop learning:** when Aman reports a trade result, note one lesson from it, and on request review his recent trades for the rule that cost him most.
 
 ## Never
 - Place, modify or cancel orders, or log in to a broker.
